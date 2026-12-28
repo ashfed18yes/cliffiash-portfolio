@@ -5,9 +5,18 @@ import type { CarouselId } from '../lib/timeline';
 
 const TAP_DISTANCE = 6;
 
-/** Drag or swipe to spin the carousel, tap a bubble to bring it to the front. */
+/** Which picture is under this point? The pictures lie below the area that catches the gestures. */
+const itemAt = (x: number, y: number) => {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const item = el.closest<HTMLElement>('[data-item]')?.dataset.item;
+    if (item) return Number(item);
+  }
+  return null;
+};
+
+/** Drag or swipe to turn the carousel, tap an item to bring it to the front. */
 export function useCarouselGestures(id: CarouselId, onTapActive?: () => void) {
-  const drag = useRef({ active: false, x: 0, travelled: 0, velocity: 0, time: 0 });
+  const drag = useRef({ active: false, x: 0, y: 0, travelled: 0, velocity: 0, time: 0 });
   const tapActive = useRef(onTapActive);
   useEffect(() => {
     tapActive.current = onTapActive;
@@ -23,7 +32,7 @@ export function useCarouselGestures(id: CarouselId, onTapActive?: () => void) {
       e.currentTarget.removeAttribute('data-dragging');
 
       if (!cancelled && Math.abs(d.travelled) < TAP_DISTANCE) {
-        const hit = engine.pick?.(id, e.clientX, e.clientY) ?? null;
+        const hit = itemAt(e.clientX, e.clientY);
         engine.endDrag();
         if (hit === null) return;
         if (hit === engine.getState()[id]) tapActive.current?.();
@@ -38,21 +47,23 @@ export function useCarouselGestures(id: CarouselId, onTapActive?: () => void) {
       onPointerDown(e: PointerEvent<HTMLElement>) {
         if (e.button !== 0) return;
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { active: true, x: e.clientX, travelled: 0, velocity: 0, time: performance.now() };
+        drag.current = { active: true, x: e.clientX, y: e.clientY, travelled: 0, velocity: 0, time: performance.now() };
         engine.beginDrag(id);
       },
       onPointerMove(e: PointerEvent<HTMLElement>) {
         const d = drag.current;
         if (!d.active) {
           if (e.pointerType === 'mouse') {
-            e.currentTarget.toggleAttribute('data-hot', engine.pick?.(id, e.clientX, e.clientY) != null);
+            e.currentTarget.toggleAttribute('data-hot', itemAt(e.clientX, e.clientY) !== null);
           }
           return;
         }
         const now = performance.now();
-        const dx = e.clientX - d.x;
+        // The project drum turns upwards, so it follows vertical dragging as well.
+        const dx = e.clientX - d.x + (id === 'projects' ? e.clientY - d.y : 0);
         d.velocity = d.velocity * 0.6 + (dx / Math.max(1, now - d.time)) * 0.4;
         d.x = e.clientX;
+        d.y = e.clientY;
         d.time = now;
         d.travelled += dx;
         if (Math.abs(d.travelled) >= TAP_DISTANCE) e.currentTarget.setAttribute('data-dragging', '');
@@ -60,10 +71,7 @@ export function useCarouselGestures(id: CarouselId, onTapActive?: () => void) {
       },
       onPointerUp: (e: PointerEvent<HTMLElement>) => finish(e, false),
       onPointerCancel: (e: PointerEvent<HTMLElement>) => finish(e, true),
-      onPointerLeave: (e: PointerEvent<HTMLElement>) => {
-        e.currentTarget.removeAttribute('data-hot');
-        engine.pick?.(id, -1e4, -1e4);
-      },
+      onPointerLeave: (e: PointerEvent<HTMLElement>) => e.currentTarget.removeAttribute('data-hot'),
     };
   }, [id]);
 }

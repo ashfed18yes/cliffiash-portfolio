@@ -1,8 +1,9 @@
 .cursor { display: none; }
 
 /* The class is only added once a real mouse has moved, so nobody ends up without a pointer. */
-.has-cursor, .has-cursor * { cursor: none !important; }
-.has-cursor .cursor { display: block; }
+/* With motion switched off, the ordinary pointer stays. */
+.has-cursor:not(.calm), .has-cursor:not(.calm) * { cursor: none !important; }
+.has-cursor:not(.calm) .cursor { display: block; }
 
 .cursor-dot, .cursor-ring {
   position: fixed;
@@ -17,11 +18,12 @@
   width: 6px;
   height: 6px;
   margin: -3px;
-  background: var(--paper);
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(8, 9, 12, 0.5);
 }
 .cursor-ring {
-  width: 52px;
-  height: 52px;
-  margin: -26px;
-  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  width: 56px;
+  height: 56px;
+  margin: -28px;
+  border: 2px solid rgba(255, 255, 255, 0.8);
 }

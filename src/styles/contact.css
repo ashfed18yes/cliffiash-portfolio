@@ -4,9 +4,9 @@
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: 1.25fr minmax(320px, 440px);
+  grid-template-columns: 1.4fr minmax(320px, 430px);
   align-items: center;
-  gap: clamp(32px, 6vw, 110px);
+  gap: clamp(28px, 4vw, 80px);
   padding: var(--header) var(--edge) 64px;
   overflow: hidden auto;
   scrollbar-width: none;
@@ -27,14 +27,22 @@
 }
 
 .contact-title {
-  font-size: clamp(2.3rem, 5.2vw, 5.1rem);
-  font-stretch: 125%;
-  font-weight: 800;
-  line-height: 0.98;
-  letter-spacing: -0.03em;
+  font-size: min(8.6vw, 15.6vh);
+  font-stretch: 112%;
+  font-weight: 900;
+  line-height: 0.94;
+  letter-spacing: -0.05em;
   text-transform: lowercase;
 }
 .contact-title span { display: block; }
+.contact-title span + span {
+  font-family: var(--serif);
+  font-size: 1.02em;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
 .contact-title span:first-child::first-letter { text-transform: uppercase; }
 
 .contact-body {
@@ -54,17 +62,14 @@
 .contact-social-circle {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   border: 1px solid var(--line);
-  background: rgba(24, 26, 30, 0.4);
-  transition: background-color 0.35s var(--ease), border-color 0.35s var(--ease);
+  background: var(--glass);
+  transition: background-color 0.35s var(--ease), border-color 0.35s var(--ease), color 0.35s var(--ease);
 }
-.contact-social-item:hover .contact-social-circle {
-  background: rgba(24, 26, 30, 0.8);
-  border-color: rgba(255, 255, 255, 0.6);
-}
+.contact-social-item:hover .contact-social-circle { background: var(--accent); border-color: var(--accent); color: var(--ink); }
 .contact-social-meta { display: none; }
 
 /* The email address is worth reading, so it is written out above the icons. */
@@ -86,7 +91,7 @@
   padding: clamp(22px, 2.4vw, 34px);
   border-radius: 28px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(28, 30, 35, 0.86);
+  background: rgba(13, 15, 20, 0.74);
 }
 .contact-form-heading {
   font-size: 1.3rem;
@@ -123,23 +128,31 @@
 
 .contact-form-actions-row { min-height: 46px; margin-top: 22px; display: flex; align-items: center; }
 .contact-submit-btn {
-  min-height: 46px;
-  padding: 0 24px;
+  min-height: 54px;
+  padding: 0 30px;
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-weight: 600;
   transition: background-color 0.35s var(--ease), transform 0.35s var(--ease);
 }
 .contact-submit-btn span:first-child { display: inline-block; text-transform: lowercase; }
 .contact-submit-btn span:first-child::first-letter { text-transform: uppercase; }
-.contact-submit-btn:hover { background: #e6e8eb; }
+.contact-submit-btn:hover { background: var(--accent); }
 .contact-submit-btn:active { transform: scale(0.96); }
 .contact-submit-btn:disabled { opacity: 0.6; }
 .contact-success-banner { display: flex; align-items: center; gap: 8px; }
 
 .contact-bottom-bar { position: absolute; left: var(--edge); bottom: 22px; }
+.local-time {
+  position: absolute;
+  right: var(--edge);
+  bottom: 22px;
+  font-size: 0.86rem;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
 .contact-footer-copy {
   font-size: 0.86rem;
   color: var(--soft);
@@ -153,10 +166,10 @@
     gap: 22px;
     padding: calc(var(--header) + 6px) var(--edge) 24px;
   }
-  .contact-title { font-size: clamp(2rem, 9.6vw, 3.2rem); }
+  .contact-title { font-size: min(13.4vw, 9vh); }
   .contact-body { margin-top: 12px; font-size: 0.95rem; }
   .contact-social-row { margin-top: 16px; gap: 10px; }
   .contact-social-circle { width: 44px; height: 44px; }
   .contact-form-container { border-radius: 22px; }
-  .contact-bottom-bar { display: none; }
+  .contact-bottom-bar, .local-time { display: none; }
 }

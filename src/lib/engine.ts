@@ -2,9 +2,11 @@
  * The one animation loop behind the whole site.
  *
  * Scroll, pointer and carousel positions are smoothed here once per frame and handed to
- * subscribers, which write straight to the DOM or to WebGL. React only re-renders when
- * something discrete changes (the current section or the active carousel item), never
- * per frame.
+ * subscribers, which write straight to the DOM. React only re-renders when something
+ * discrete changes (the current section or the active carousel item), never per frame.
+ *
+ * The loop goes to sleep as soon as everything has come to rest, so a page nobody touches
+ * uses no processor time and no battery.
  */
 import Lenis from 'lenis';
 import {
@@ -21,12 +23,11 @@ import {
 import type { CarouselId, PortfolioSection } from './timeline';
 
 export interface Frame {
-  /** Seconds since start, and since the previous frame. */
-  time: number;
+  /** Seconds since the previous frame. */
   dt: number;
   /** Scroll position in screens. */
   progress: number;
-  /** Continuous section position: 0 hero … 3 contact. */
+  /** Continuous section position: 0 hero … 5 contact. */
   stage: number;
   /** 0→1 opening animation. */
   intro: number;
@@ -42,31 +43,46 @@ export interface EngineState {
   section: PortfolioSection;
   skills: number;
   projects: number;
+  /** True while large movements are switched off. */
+  calm: boolean;
 }
 
-type FrameCallback = (frame: Frame) => void;
+/** Returns true while it still has something to finish, which keeps the loop awake. */
+export type FrameCallback = (frame: Frame) => boolean | void;
 
 const INTRO_SECONDS = 1.7;
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
+const MOTION_KEY = 'motion';
+const savedMotion = () => {
+  try {
+    return localStorage.getItem(MOTION_KEY);
+  } catch {
+    return null; // storage can be blocked in private windows
+  }
+};
+
 class Engine {
   readonly frame: Frame = {
-    time: 0, dt: 0, progress: 0, stage: 0, intro: 0, mouseX: 0, mouseY: 0, skills: 0, projects: 0,
+    dt: 0, progress: 0, stage: 0, intro: 0, mouseX: 0, mouseY: 0, skills: 0, projects: 0,
   };
-  /** True when the visitor asked their system for less motion. */
-  calm = false;
-  /** Set by the 3D stage: which bubble is under this point? */
-  pick: ((id: CarouselId, x: number, y: number) => number | null) | null = null;
+  /** The visitor's system asks websites for less motion. */
+  readonly prefersCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Large movements are off: by system preference, unless the visitor chose otherwise here. */
+  calm = this.prefersCalm && savedMotion() !== 'on';
 
-  private state: EngineState = { section: 'hero', skills: 0, projects: 0 };
+  private state: EngineState = { section: 'hero', skills: 0, projects: 0, calm: this.calm };
   private stateListeners = new Set<() => void>();
-  private subscribers: { run: FrameCallback; order: number }[] = [];
+  private subscribers = new Set<FrameCallback>();
 
   private lenis: Lenis | null = null;
   private track: HTMLElement | null = null;
   private screen = 1;
   private raf = 0;
   private last = 0;
+  private rested = true;
+  /** A carousel is still easing onto its item. */
+  private settling = false;
   private introAt = -1;
   private pointer = { x: 0, y: 0 };
   private drag: { id: CarouselId; offset: number } | null = null;
@@ -80,7 +96,7 @@ class Engine {
 
   start(track: HTMLElement) {
     this.track = track;
-    this.calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.documentElement.classList.toggle('calm', this.calm);
     this.lenis = new Lenis({
       lerp: 0.1,
       smoothWheel: !this.calm,
@@ -90,37 +106,53 @@ class Engine {
     });
     this.measure();
 
-    // Begin the opening animation once the portrait is ready, but never wait long for it.
-    const introFallback = window.setTimeout(() => this.beginIntro(), 1800);
-
     window.addEventListener('resize', this.measure);
     window.addEventListener('pointermove', this.onPointer, { passive: true });
     window.addEventListener('keydown', this.onKey);
-    this.last = performance.now();
-    this.raf = requestAnimationFrame(this.tick);
+    for (const type of ['scroll', 'wheel', 'touchmove']) window.addEventListener(type, this.wake, { passive: true });
+    this.wake();
 
     return () => {
-      window.clearTimeout(introFallback);
       window.removeEventListener('resize', this.measure);
       window.removeEventListener('pointermove', this.onPointer);
       window.removeEventListener('keydown', this.onKey);
+      for (const type of ['scroll', 'wheel', 'touchmove']) window.removeEventListener(type, this.wake);
       cancelAnimationFrame(this.raf);
+      this.raf = 0;
+      this.track = null;
       this.lenis?.destroy();
       this.lenis = null;
     };
   }
 
+  /** Starts the loop if it is asleep. */
+  wake = () => {
+    if (!this.raf && this.track) this.raf = requestAnimationFrame(this.tick);
+  };
+
   beginIntro() {
     if (this.introAt < 0) this.introAt = performance.now();
+    this.wake();
   }
 
-  /** Lower `order` runs first. The 3D stage runs last, so it draws this frame's values. */
-  subscribe(run: FrameCallback, order = 0) {
-    const entry = { run, order };
-    this.subscribers = [...this.subscribers, entry].sort((a, b) => a.order - b.order);
-    return () => {
-      this.subscribers = this.subscribers.filter((s) => s !== entry);
-    };
+  setCalm(calm: boolean) {
+    this.calm = calm;
+    document.documentElement.classList.toggle('calm', calm);
+    if (this.lenis) this.lenis.options.smoothWheel = !calm;
+    // Switching motion on plays the opening again.
+    if (!calm) this.introAt = performance.now();
+    this.wake();
+    try {
+      localStorage.setItem(MOTION_KEY, calm ? 'off' : 'on');
+    } catch {
+      // The choice then simply lasts until the page is closed.
+    }
+  }
+
+  subscribe(run: FrameCallback) {
+    this.subscribers.add(run);
+    this.wake();
+    return () => void this.subscribers.delete(run);
   }
 
   onState = (listener: () => void) => {
@@ -145,9 +177,10 @@ class Engine {
 
   private scrollTo(target: number, duration?: number) {
     const distance = Math.abs(target - this.frame.progress);
+    this.wake();
     this.lenis?.scrollTo(target * this.screen, {
       immediate: this.calm,
-      duration: duration ?? clamp(0.9 + distance * 0.28, 1, 2.2),
+      duration: duration ?? clamp(0.9 + distance * 0.2, 1, 2.4),
       easing: easeInOut,
     });
   }
@@ -156,6 +189,7 @@ class Engine {
 
   beginDrag(id: CarouselId) {
     this.drag = { id, offset: this.frame[id] };
+    this.wake();
   }
 
   dragBy(items: number) {
@@ -177,6 +211,7 @@ class Engine {
 
   private measure = () => {
     if (!this.track) return;
+    this.wake();
     const screen = this.track.offsetHeight / (TRACK_LENGTH + 1);
     if (!screen || Math.abs(screen - this.screen) < 0.5) return;
     const first = this.screen === 1;
@@ -186,7 +221,8 @@ class Engine {
   };
 
   private onPointer = (e: PointerEvent) => {
-    if (e.pointerType !== 'mouse' || this.calm) return;
+    if (this.calm || e.pointerType !== 'mouse') return;
+    this.wake();
     this.pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
     this.pointer.y = 1 - (e.clientY / window.innerHeight) * 2;
   };
@@ -203,13 +239,18 @@ class Engine {
   /* ── The loop ── */
 
   private tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
+    this.raf = 0;
+    if (this.rested) {
+      // Carry on from here, instead of catching up on the time slept.
+      this.rested = false;
+      this.last = now - 8;
+      if (this.lenis) this.lenis.time = now - 8;
+    }
     this.lenis?.raf(now);
 
     const f = this.frame;
     f.dt = clamp((now - this.last) / 1000, 0.001, 0.05);
     this.last = now;
-    f.time += this.calm ? 0 : f.dt;
     f.intro = this.introAt < 0 ? 0 : this.calm ? 1 : clamp((now - this.introAt) / 1000 / INTRO_SECONDS);
 
     const before = f.progress;
@@ -218,11 +259,25 @@ class Engine {
     f.stage = stageAt(f.progress);
     f.mouseX = damp(f.mouseX, this.pointer.x, 3.2, f.dt);
     f.mouseY = damp(f.mouseY, this.pointer.y, 3.2, f.dt);
-    f.skills = damp(f.skills, this.carouselTarget('skills'), 13, f.dt);
-    f.projects = damp(f.projects, this.carouselTarget('projects'), 13, f.dt);
+    this.settling = false;
+    const skills = this.carouselTarget('skills');
+    const projects = this.carouselTarget('projects');
+    f.skills = damp(f.skills, skills, 13, f.dt);
+    f.projects = damp(f.projects, projects, 13, f.dt);
 
     this.publish();
-    for (const s of this.subscribers) s.run(f);
+    let moving =
+      this.settling ||
+      this.drag !== null ||
+      this.still < 0.25 ||
+      (this.introAt >= 0 && f.intro < 1) ||
+      this.lenis?.isScrolling === 'smooth' ||
+      Math.abs(f.mouseX - this.pointer.x) + Math.abs(f.mouseY - this.pointer.y) > 0.002 ||
+      Math.abs(f.skills - skills) + Math.abs(f.projects - projects) > 0.0005;
+    for (const run of this.subscribers) if (run(f)) moving = true;
+
+    if (moving) this.wake();
+    else this.rested = true;
   };
 
   /**
@@ -242,6 +297,7 @@ class Engine {
       const active = this.state[id];
       const nearest = Math.abs(raw - active) < 0.55 ? active : Math.round(raw);
       s.shift = damp(s.shift, nearest - raw, 7, this.frame.dt);
+      if (Math.abs(nearest - raw - s.shift) > 0.0005) this.settling = true;
     } else {
       s.shift *= Math.exp(-2 * Math.abs(raw - s.raw));
     }
@@ -254,8 +310,8 @@ class Engine {
     const skills = clamp(Math.round(this.frame.skills), 0, carouselCount('skills') - 1);
     const projects = clamp(Math.round(this.frame.projects), 0, carouselCount('projects') - 1);
     const s = this.state;
-    if (s.section === section && s.skills === skills && s.projects === projects) return;
-    this.state = { section, skills, projects };
+    if (s.section === section && s.skills === skills && s.projects === projects && s.calm === this.calm) return;
+    this.state = { section, skills, projects, calm: this.calm };
     this.stateListeners.forEach((notify) => notify());
   }
 }
