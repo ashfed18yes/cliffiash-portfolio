@@ -1,4 +1,4 @@
-/* Shared by Skills and Projects */
+/* The transparent area that catches dragging, for Skills and Work */
 .carousel-area {
   position: absolute;
   inset: var(--header) 0 24%;
@@ -14,46 +14,34 @@
 .caption {
   position: absolute;
   left: 50%;
-  bottom: clamp(28px, 5.5vh, 56px);
+  bottom: clamp(26px, 5vh, 54px);
   display: flex;
   align-items: center;
   gap: 24px;
-  width: min(700px, 100% - 2 * var(--edge));
-  margin-left: calc(min(700px, 100% - 2 * var(--edge)) / -2);
+  width: min(860px, 100% - 2 * var(--edge));
+  margin-left: calc(min(860px, 100% - 2 * var(--edge)) / -2);
 }
 /* One height for every item, so the arrows stay put while tapping through. */
 .caption-body {
   flex: 1;
   min-width: 0;
-  min-height: var(--caption);
+  min-height: 112px;
   display: grid;
   align-content: center;
   text-align: center;
 }
-.caption-skills { --caption: 72px; }
-.caption-projects { --caption: 130px; }
-.caption-item { animation: caption-in 0.55s var(--ease) both; }
 .caption h3 {
-  font-size: clamp(1.45rem, 2.3vw, 2.1rem);
-  font-weight: 650;
-  line-height: 1.14;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
+  font-size: clamp(1.6rem, 3.1vw, 3.2rem);
+  font-stretch: 112%;
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
 }
-.caption p {
-  margin-top: 6px;
-  color: rgba(255, 255, 255, 0.82);
-  text-wrap: balance;
-}
-.caption .button { margin-top: 16px; min-height: 42px; }
-
-@keyframes caption-in {
-  from { opacity: 0; transform: translateY(12px); }
-}
+.caption .chips { justify-content: center; margin-top: 14px; }
 
 @media (max-width: 760px) {
-  .caption { gap: 8px; bottom: 28px; }
-  .caption-skills { --caption: 138px; }
-  .caption-projects { --caption: 168px; }
-  .caption p { font-size: 0.94rem; }
+  .caption { gap: 8px; }
+  .caption-body { min-height: 168px; }
+  .caption .chips { gap: 2px 16px; }
+  .caption .chips li { font-size: 0.94rem; }
 }

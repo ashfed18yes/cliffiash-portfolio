@@ -1,11 +1,14 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import { engine } from '../lib/engine';
-import type { EngineState, Frame } from '../lib/engine';
+import type { EngineState, FrameCallback } from '../lib/engine';
 import { clamp, inRange, smoothstep } from '../lib/timeline';
 
-/** Runs on every animation frame without re-rendering the component. */
-export function useFrame(callback: (frame: Frame) => void) {
+/**
+ * Runs on every frame while something on the page moves, without re-rendering the component.
+ * Return true from the callback to ask for another frame.
+ */
+export function useFrame(callback: FrameCallback) {
   const latest = useRef(callback);
   useEffect(() => {
     latest.current = callback;
@@ -14,7 +17,7 @@ export function useFrame(callback: (frame: Frame) => void) {
 }
 
 /** Re-renders only when the selected value changes. */
-export function useEngineState<T extends string | number>(select: (state: EngineState) => T): T {
+export function useEngineState<T extends string | number | boolean>(select: (state: EngineState) => T): T {
   return useSyncExternalStore(engine.onState, () => select(engine.getState()));
 }
 

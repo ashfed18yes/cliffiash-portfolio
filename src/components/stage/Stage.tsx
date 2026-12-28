@@ -1,213 +1,148 @@
-import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import portraitUrl from '../../assets/hero-portrait.webp';
-import { PROJECT_ITEMS } from '../../data/projects';
-import { SKILL_ITEMS } from '../../data/skills';
-import { engine } from '../../lib/engine';
-import type { Frame } from '../../lib/engine';
-import { RANGES, acrossSections, easeRange } from '../../lib/timeline';
-import { createProjectPreviewTexture } from '../../utils/projectPreviews';
-import { createSkillIconTexture } from '../../utils/skillIcons';
-import { Backdrop } from '../3d/Backdrop';
-import { BubbleOrbit } from '../3d/BubbleOrbit';
-import { Waves } from '../3d/Waves';
-import { sharedTime } from '../3d/materials';
-import { Portrait } from '../3d/Portrait';
-
-// Camera framing per section: hero, skills, projects, contact.
-const CAMERA_Y = [0, -0.3, 0.1, 0.15];
-const CAMERA_Z = [8.5, 7.9, 7.9, 8.1];
-const LOOK_Y = [0, -0.1, 0.05, 0.05];
-
-const MAX_PIXEL_RATIO = 1.5;
-const MIN_PIXEL_RATIO = 0.8;
-
-const idle = () =>
-  new Promise<void>((resolve) => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(() => resolve(), { timeout: 300 });
-    else setTimeout(resolve, 30);
-  });
-
-function createLayer(host: HTMLElement) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.toneMapping = THREE.NoToneMapping;
-  // Reading shader logs makes the browser wait for the graphics card, so only do it while developing.
-  renderer.debug.checkShaderErrors = import.meta.env.DEV;
-  host.appendChild(renderer.domElement);
-  return { renderer, scene: new THREE.Scene() };
-}
-
 /**
- * Lowers the render resolution one notch if this device cannot keep up, and puts it
- * back if that did not help (which means the graphics card was not the bottleneck).
+ * Everything behind and in front of the text: silk, chrome, glass and liquid.
+ *
+ * All of it is ordinary pictures that only move while the page is scrolled or the pointer
+ * moves. Nothing is drawn by the graphics card in 3D, so it stays light on phones.
  */
-function createQualityGuard(apply: (ratio: number) => void) {
-  let ratio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
-  let sum = 0;
-  let frames = 0;
-  let before = 0;
-  let settled = false;
-  apply(ratio);
-  return (frame: Frame) => {
-    if (settled || frame.time < 4 || frame.dt >= 0.05) return;
-    sum += frame.dt;
-    if (++frames < 90) return;
-    const average = sum / frames;
-    sum = 0;
-    frames = 0;
-    if (before && average > before * 0.92) {
-      ratio = Math.min(ratio / 0.8, window.devicePixelRatio, MAX_PIXEL_RATIO);
-      settled = true;
-      apply(ratio);
-    } else if (average > 0.0195 && ratio > MIN_PIXEL_RATIO) {
-      before = average;
-      ratio = Math.max(MIN_PIXEL_RATIO, ratio * 0.8);
-      apply(ratio);
-    } else {
-      before = 0;
-    }
-  };
-}
+import { useEffect, useRef } from 'react';
+import chromeUrl from '../../assets/scene/blob-2.webp';
+import bigChromeUrl from '../../assets/scene/blob-3.webp';
+import lensUrl from '../../assets/scene/lens.webp';
+import portraitUrl from '../../assets/scene/portrait-color.webp';
+import waveBackTall from '../../assets/scene/wave-back-tall.webp';
+import waveBack from '../../assets/scene/wave-back.webp';
+import waveFrontTall from '../../assets/scene/wave-front-tall.webp';
+import waveFront from '../../assets/scene/wave-front.webp';
+import { useFrame } from '../../hooks/useEngine';
+import { Camera, put } from '../../lib/camera';
+import { engine } from '../../lib/engine';
+import { fontsReady } from '../../lib/fonts';
+import { RANGES, acrossSections, clamp, easeOut, easeRange, lerp } from '../../lib/timeline';
+import '../../styles/stage.css';
+import { SkillStage } from './SkillStage';
+import { WorkStage } from './WorkStage';
 
-/** Two transparent canvases with the big name sandwiched between them. */
+/** x, y, z, radius in each section: hero, about, skills, projects, process, contact. */
+type Path = [number, number, number, number][];
+
+// Kept clear of headlines and running text: bright chrome behind white type is unreadable.
+const CHROME: { src: string; path: Path }[] = [
+  { src: bigChromeUrl, path: [[0.5, 0.35, -3.0, 2.5], [3.5, -3.35, -2.4, 1.7], [-1.7, 4.0, -4.0, 1.05], [-0.7, -3.5, -3.2, 1.35], [5.0, 0.5, -2.2, 1.85], [-1.9, 4.2, -4.0, 1.25]] },
+  { src: chromeUrl, path: [[-5.3, -0.5, -2.8, 1.5], [-5.6, -4.0, -3.4, 1.35], [6.9, -3.3, -3.6, 1.3], [6.6, -3.7, -3.4, 1.2], [6.1, -2.4, -3.0, 0.95], [-0.2, -4.0, -3.4, 1.25]] },
+];
+const GLASS: Path = [[4.75, -0.55, -0.6, 0.62], [4.5, -1.08, 0.6, 0.42], [5.0, 1.35, -0.8, 0], [5.0, 1.35, -0.8, 0], [2.95, -0.1, -0.6, 0], [2.95, -0.1, -0.6, 2.45]];
+
+/** How far the liquid sinks in each section, in half screens: the back layer, then the front one. */
+const SINK = [
+  [0, 0.54, 0.54, 1.4, 1.4, 1.4],
+  [0, 0.4, 0.58, 1.2, 1.2, 1.2],
+];
+/** The liquid gets darker the deeper it lies. Less so in About, where words run behind it. */
+const SHADE = [1, 0.45, 0.85, 0, 0, 0];
+
+/** By when, in ms after the page was opened, the opening starts even if typefaces or pictures are late. */
+const LATEST_START = 1600;
+
+const along = (path: Path, stage: number) => [0, 1, 2, 3].map((k) => acrossSections(stage, path.map((p) => p[k])));
+
 export default function Stage() {
-  const backRef = useRef<HTMLDivElement>(null);
-  const frontRef = useRef<HTMLDivElement>(null);
-  const [unsupported, setUnsupported] = useState(false);
+  const back = useRef<HTMLDivElement>(null);
+  const front = useRef<HTMLDivElement>(null);
+  const silk = useRef<HTMLDivElement>(null);
+  const chrome = useRef<(HTMLImageElement | null)[]>([]);
+  const glass = useRef<HTMLImageElement>(null);
+  const portrait = useRef<HTMLImageElement>(null);
+  const waves = useRef<(HTMLImageElement | null)[]>([]);
+  const shade = useRef<HTMLDivElement>(null);
+  const camera = useRef<Camera>(new Camera());
 
   useEffect(() => {
-    const backHost = backRef.current;
-    const frontHost = frontRef.current;
-    if (!backHost || !frontHost) return;
+    const el = back.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      camera.current.resize(el.clientWidth, el.clientHeight);
+      engine.wake();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
-    let back: ReturnType<typeof createLayer>;
-    let front: ReturnType<typeof createLayer>;
-    try {
-      back = createLayer(backHost);
-      front = createLayer(frontHost);
-    } catch {
-      queueMicrotask(() => setUnsupported(true));
-      engine.beginIntro();
-      return;
+  useEffect(() => {
+    // Nothing should pop in, and the name should not change its typeface, in the middle of the opening.
+    const pictures = Array.from(front.current?.querySelectorAll('img') ?? []);
+    const ready = Promise.all([fontsReady, ...pictures.map((img) => img.decode())]).catch(() => {});
+    const late = new Promise((resolve) => setTimeout(resolve, Math.max(200, LATEST_START - performance.now())));
+    void Promise.race([ready, late]).then(() => engine.beginIntro());
+  }, []);
+
+  useFrame((frame) => {
+    const cam = camera.current;
+    cam.follow(frame);
+    const { stage, progress, mouseX, mouseY, intro } = frame;
+    const { aspect, height } = cam;
+    const open = easeOut(clamp(intro * 1.2));
+    const narrow = clamp(aspect / 1.6, 0.4, 1);
+    const tall = clamp((1.15 - aspect) / 0.5);
+
+    put(silk.current, `translate3d(${(mouseX * -8).toFixed(1)}px, ${(progress * -1.7).toFixed(2)}%, 0)`, 1);
+
+    CHROME.forEach(({ path }, i) => {
+      const [x, y, z, r] = along(path, stage);
+      const near = 0.12 + 0.05 * i;
+      const size = r * lerp(0.62, 1, narrow) * lerp(0.4, 1, open);
+      // Dimmed behind the big name and the running words, and with distance. On phones they fade back behind the text.
+      const dim = Math.max(clamp((-z - 2.6) / 3.2) * 0.75, 0.58 * clamp((1.55 - stage) * 2.5));
+      const opacity = open * lerp(1, clamp(1.35 - stage, 0.25, 1), tall) * (1 - dim * 0.8);
+      cam.place(chrome.current[i], [x * narrow + mouseX * near, y + mouseY * near * 0.7 - (1 - open) * (1.4 + i * 0.5), z, size], 1.42, 640, opacity);
+    });
+
+    {
+      const [x, y, z, r] = along(GLASS, stage);
+      // On tall screens it would cover the text in About, and it sits lower behind the contact form.
+      const closing = clamp(stage - 4);
+      const size = lerp(r * lerp(0.6, 1, narrow) * lerp(1, clamp(1 - stage * 1.4), tall), lerp(r, r * 0.59, tall), closing);
+      cam.place(glass.current, [lerp(x * narrow, lerp(x, 1.05, tall), closing) + mouseX * 0.24, lerp(y, -1.75, closing * tall) + mouseY * 0.17 - (1 - open) * 1.6, z, size], 1.012, 720, open);
     }
 
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
-    const backdrop = new Backdrop();
-    const skills = new BubbleOrbit({ size: 1.12, y: 0.22, picture: { width: 1.55, height: 1.55, y: -0.15 } });
-    const projects = new BubbleOrbit({ size: 1.32, y: 0.42, picture: { width: 1.5, height: 1.125 } });
-    const portrait = new Portrait();
-    const waves = new Waves();
-    back.scene.add(backdrop.group, skills.group, projects.group);
-    front.scene.add(portrait.mesh, waves.mesh);
+    {
+      const z = 2 - progress * 2.4;
+      const k = cam.scaleAt(z) * lerp(0.66, 1, clamp((aspect - 0.45) / 0.9));
+      const x = (-0.05 + mouseX * 0.12) * k;
+      const y = (0.48 - mouseY * 0.06 + progress * 1.7 + (1 - open) * 0.45) * k;
+      const scale = ((3.86 * k) / 952).toFixed(4);
+      put(portrait.current, `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale3d(${scale}, ${scale}, 1)`, open * (1 - easeRange(progress, RANGES.portraitExit)));
+    }
 
-    /* ── Size: applied right before drawing, so resizing never flashes ── */
-    let aspect = 1;
-    let pixelRatio = 1;
-    let resized = true;
-    const observer = new ResizeObserver(() => (resized = true));
-    observer.observe(backHost);
-    const guard = createQualityGuard((ratio) => {
-      pixelRatio = ratio;
-      resized = true;
+    const swell = Math.sin(clamp(stage) * Math.PI) * 0.1;
+    waves.current.forEach((el, i) => {
+      const near = i ? 1 : 0.55;
+      const sink = acrossSections(stage, SINK[i]);
+      const y = sink * lerp(1, 0.86, narrow) - swell * near + (1 - intro) ** 3 * (0.75 + i * 0.1) + mouseY * 0.014 * near;
+      put(el, `translate3d(${(mouseX * 0.02 * near * height).toFixed(1)}px, ${((y * height) / 2).toFixed(1)}px, 0)`, sink > 1.15 ? 0 : 1);
     });
-    const resize = () => {
-      resized = false;
-      const { clientWidth: width, clientHeight: height } = backHost;
-      if (!width || !height) return;
-      aspect = width / height;
-      camera.aspect = aspect;
-      camera.updateProjectionMatrix();
-      for (const { renderer } of [back, front]) {
-        renderer.setPixelRatio(pixelRatio);
-        renderer.setSize(width, height);
-      }
-    };
-
-    const draw = (frame: Frame) => {
-      if (resized) resize();
-      guard(frame);
-      sharedTime.value = frame.time;
-
-      const { stage, progress, mouseX, mouseY } = frame;
-      camera.position.set(
-        mouseX * 0.26,
-        acrossSections(stage, CAMERA_Y) + mouseY * 0.16,
-        acrossSections(stage, CAMERA_Z)
-      );
-      camera.lookAt(0, acrossSections(stage, LOOK_Y), 0);
-
-      backdrop.update(frame, aspect);
-      skills.update(frame, frame.skills, easeRange(progress, RANGES.skillsEnter), easeRange(progress, RANGES.skillsExit), aspect);
-      projects.update(frame, frame.projects, easeRange(progress, RANGES.projectsEnter), easeRange(progress, RANGES.projectsExit), aspect);
-      portrait.update(frame, aspect);
-      waves.update(frame, aspect);
-
-      back.renderer.render(back.scene, camera);
-      front.renderer.render(front.scene, camera);
-    };
-
-    /* ── Picking bubbles with the pointer ── */
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    engine.pick = (id, x, y) => {
-      const box = backHost.getBoundingClientRect();
-      pointer.set(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2);
-      raycaster.setFromCamera(pointer, camera);
-      const orbit = id === 'skills' ? skills : projects;
-      const hit = orbit.hit(raycaster.ray);
-      orbit.setHovered(hit);
-      return hit;
-    };
-
-    /* ── Loading: everything is compiled and uploaded before it is first needed ── */
-    let disposed = false;
-    let stop = () => {};
-    const load = async () => {
-      SKILL_ITEMS.forEach((item) => skills.add(createSkillIconTexture(item)));
-      await portrait.load(Math.min(4, front.renderer.capabilities.getMaxAnisotropy())).catch(() => {});
-      if (disposed) return;
-      await Promise.all([
-        back.renderer.compileAsync(back.scene, camera),
-        front.renderer.compileAsync(front.scene, camera),
-      ]);
-      if (disposed) return;
-      if (portrait.texture) front.renderer.initTexture(portrait.texture);
-      skills.textures.forEach((texture) => back.renderer.initTexture(texture));
-      stop = engine.subscribe(draw, 10);
-      engine.beginIntro();
-
-      // Project pictures are the heaviest, so they are prepared one per idle moment.
-      for (const item of PROJECT_ITEMS) {
-        await idle();
-        if (disposed) return;
-        const texture = createProjectPreviewTexture(item);
-        projects.add(texture);
-        back.renderer.initTexture(texture);
-      }
-    };
-    void load();
-
-    return () => {
-      disposed = true;
-      stop();
-      engine.pick = null;
-      observer.disconnect();
-      skills.dispose();
-      projects.dispose();
-      portrait.dispose();
-      for (const { renderer } of [back, front]) {
-        renderer.dispose();
-        renderer.forceContextLoss();
-        renderer.domElement.remove();
-      }
-    };
-  }, []);
+    put(shade.current, '', acrossSections(stage, SHADE));
+  });
 
   return (
     <>
-      <div ref={backRef} className="stage stage-back" aria-hidden="true" />
-      <div ref={frontRef} className="stage stage-front" aria-hidden="true">
-        {unsupported && <img className="stage-fallback" src={portraitUrl} alt="" />}
+      <div ref={back} className="stage stage-back" aria-hidden="true">
+        <div ref={silk} className="silk" />
+        {CHROME.map(({ src }, i) => (
+          <img key={src} ref={(el) => void (chrome.current[i] = el)} className="prop prop-chrome" src={src} alt="" />
+        ))}
+        <SkillStage camera={camera} />
+        <WorkStage camera={camera} />
+        <img ref={glass} className="prop prop-glass" src={lensUrl} alt="" />
+      </div>
+      <div ref={front} className="stage stage-front" aria-hidden="true">
+        <img ref={portrait} className="portrait" src={portraitUrl} alt="" fetchPriority="high" />
+        {[[waveBack, waveBackTall], [waveFront, waveFrontTall]].map(([src, tallSrc], i) => (
+          <picture key={src}>
+            <source media="(max-aspect-ratio: 1)" srcSet={tallSrc} />
+            <img ref={(el) => void (waves.current[i] = el)} className="wave" src={src} alt="" />
+          </picture>
+        ))}
+        <div ref={shade} className="shade" />
       </div>
     </>
   );
