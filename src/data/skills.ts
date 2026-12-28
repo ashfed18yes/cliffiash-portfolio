@@ -12,7 +12,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'web',
     name: 'WEB',
-    category: 'WEB DEVELOPMENT',
+    category: 'Web development',
     tagline: 'BUILD · SOLVE · CREATE',
     color: '#61DAFB',
     iconType: 'web',
@@ -21,7 +21,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'android',
     name: 'ANDROID',
-    category: 'ANDROID DEVELOPMENT',
+    category: 'Android development',
     tagline: 'KOTLIN · XML · NATIVE APPS',
     color: '#3DDC84',
     iconType: 'android',
@@ -30,7 +30,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'java',
     name: 'JAVA BACKEND',
-    category: 'JAVA BACKEND / SPRING BOOT',
+    category: 'Java backend',
     tagline: 'JAVA · SPRING BOOT · APIS',
     color: '#E76F00',
     iconType: 'java',
@@ -39,7 +39,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'dsa',
     name: 'DSA',
-    category: 'DATA STRUCTURES & ALGORITHMS',
+    category: 'Data structures & algorithms',
     tagline: 'ALGORITHMS · COMPLEXITY · LOGIC',
     color: '#8B5CF6',
     iconType: 'dsa',
@@ -48,7 +48,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'graphic',
     name: 'GRAPHIC DESIGN',
-    category: 'GRAPHIC DESIGNING',
+    category: 'Graphic design',
     tagline: 'UI/UX · VISUAL CONTENT',
     color: '#FF6B6B',
     iconType: 'graphic',
@@ -57,7 +57,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'video',
     name: 'VIDEO EDITING',
-    category: 'VIDEO EDITING',
+    category: 'Video editing',
     tagline: 'CONTENT CREATION · MOTION',
     color: '#F59E0B',
     iconType: 'video',
@@ -66,7 +66,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'social',
     name: 'SOCIAL MEDIA',
-    category: 'SOCIAL MEDIA MANAGEMENT',
+    category: 'Social media',
     tagline: 'MANAGEMENT · DIGITAL STRATEGY',
     color: '#EC4899',
     iconType: 'social',
@@ -75,7 +75,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'automation',
     name: 'AUTOMATION',
-    category: 'AUTOMATION BUILDING',
+    category: 'Automation',
     tagline: 'WORKFLOWS · AI-ASSISTED · SPEED',
     color: '#10B981',
     iconType: 'automation',
@@ -84,7 +84,7 @@ export const SKILL_ITEMS: SkillItem[] = [
   {
     id: 'threejs',
     name: 'THREE.JS / 3D WEB',
-    category: 'THREE.JS & 3D WEB DEVELOPMENT',
+    category: '3D for the web',
     tagline: 'WEBGL · 3D EXPERIENCES',
     color: '#FFFFFF',
     iconType: 'threejs',

@@ -4,8 +4,8 @@ import type { ProjectItem } from '../data/projects';
 // High-fidelity offscreen canvas texture generator for website preview cards inside 3D bubbles
 export function createProjectPreviewTexture(project: ProjectItem): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  const width = 512;
-  const height = 384;
+  const width = 1024;
+  const height = 768;
   canvas.width = width;
   canvas.height = height;
 
@@ -16,13 +16,13 @@ export function createProjectPreviewTexture(project: ProjectItem): THREE.CanvasT
 
   // Draw smooth card background scaled from virtual 1200x900 coordinate space
   ctx.save();
-  ctx.scale(512 / 1200, 384 / 900);
+  ctx.scale(width / 1200, height / 900);
   drawPreviewCard(ctx, project, 1200, 900);
   ctx.restore();
 
   const texture = new THREE.CanvasTexture(canvas);
-  texture.generateMipmaps = false;
-  texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
 
