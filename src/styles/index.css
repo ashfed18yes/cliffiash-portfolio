@@ -5,76 +5,173 @@
 }
 
 :root {
-  --bg-primary: #52565c;
-  --bg-gradient: radial-gradient(circle at 46% 28%, #a2a8ae 0%, #858a90 35%, #505459 70%, #34373c 100%);
-  --text-white: #ffffff;
-  --text-soft: #d8dde3;
-  --text-muted: #8c9298;
-  --text-dark: #111315;
-  --font-display: 'Inter', 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --ink: #17191d;
+  --paper: #ffffff;
+  --soft: rgba(255, 255, 255, 0.74);
+  --line: rgba(255, 255, 255, 0.26);
+  --edge: clamp(20px, 3.6vw, 60px);
+  --header: clamp(64px, 11vh, 96px);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
 }
 
 html {
-  width: 100%;
-  height: 100%;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background: var(--bg-primary);
-  color: var(--text-white);
-  font-family: var(--font-body);
+  background: #4b4e53;
+  color: var(--paper);
+  font-family: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
 }
 
-body {
-  width: 100%;
-  min-height: 100%;
-  margin: 0;
-  padding: 0;
-  overflow-x: hidden;
-  user-select: none;
-}
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 
-#root, main.app-root {
-  width: 100%;
-  position: relative;
-}
+button, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+ul { list-style: none; }
 
-/* Lenis recommended styles */
-html.lenis, html.lenis body {
-  height: auto;
-}
-
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
-}
-
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-.lenis.lenis-scrolling iframe {
-  pointer-events: none;
-}
-
-/* Accessible focus styling */
-a:focus-visible, button:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.8);
+:focus-visible {
+  outline: 2px solid var(--paper);
   outline-offset: 4px;
 }
 
-/* Reduced motion preference */
+/* ── Pinned viewport and its layers ─────────────────────────── */
+.viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 95% at 50% 30%, #83868b 0%, #696c71 38%, #4a4d52 74%, #393b40 100%);
+}
+
+/* Large-viewport height: the canvas does not resize when a phone hides its address bar. */
+.stage {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+}
+.stage canvas { display: block; }
+.stage-back { z-index: 1; }
+.stage-front { z-index: 3; }
+.stage-fallback {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  height: 78%;
+  translate: -50% 0;
+}
+
+.section {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  visibility: hidden;
+  pointer-events: none;
+}
+.section :is(a, button, input, textarea, label) { pointer-events: auto; }
+[data-reveal] { opacity: 0; will-change: opacity, translate; }
+
+.section-title {
+  position: absolute;
+  top: calc(var(--header) + 1.5vh);
+  left: var(--edge);
+  font-size: clamp(2.1rem, 4.4vw, 4.4rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.03em;
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+.header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header);
+  padding: 0 var(--edge);
+}
+.header-logo {
+  font-size: 1.55rem;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.09em;
+  padding: 8px 8px 8px 0;
+}
+.header-nav {
+  position: relative;
+  display: flex;
+  gap: clamp(20px, 2.6vw, 40px);
+}
+.header-nav a {
+  padding: 10px 0;
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--soft);
+  transition: color 0.3s;
+}
+.header-nav a:hover, .header-nav a[aria-current] { color: var(--paper); }
+.header-marker {
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  width: 100px;
+  height: 1.5px;
+  background: var(--paper);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+/* ── Buttons ────────────────────────────────────────────────── */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(24, 26, 30, 0.5);
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.35s var(--ease), border-color 0.35s var(--ease), transform 0.35s var(--ease);
+}
+.button:hover { background: rgba(24, 26, 30, 0.78); border-color: rgba(255, 255, 255, 0.6); }
+.button-solid { background: var(--paper); border-color: var(--paper); color: var(--ink); }
+.button-solid:hover { background: #e6e8eb; border-color: #e6e8eb; }
+.button:active, .round-button:active { transform: scale(0.96); }
+.button:disabled { opacity: 0.6; cursor: default; }
+
+.round-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: rgba(24, 26, 30, 0.4);
+  transition: background-color 0.35s var(--ease), border-color 0.35s var(--ease), opacity 0.35s, transform 0.35s var(--ease);
+}
+.round-button:hover:not(:disabled) { background: rgba(24, 26, 30, 0.75); border-color: rgba(255, 255, 255, 0.6); }
+.round-button:disabled { opacity: 0.28; cursor: default; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }
