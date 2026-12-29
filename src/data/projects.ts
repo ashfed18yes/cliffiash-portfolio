@@ -20,6 +20,7 @@ export interface ProjectItem {
     | 'truetalk'
     | 'aryan'
     | 'marbles'
+    | 'granites'
     | 'majisa';
 }
 
@@ -27,7 +28,7 @@ export interface ProjectItem {
 export const PROJECT_ITEMS: ProjectItem[] = [
   {
     id: 'balaji-tiles',
-    number: '01 / 10',
+    number: '01 / 11',
     name: 'Balaji Tiles',
     tagline: 'Elegance in Every Tile',
     subtitle: 'Premium Tiles for Modern Spaces',
@@ -40,8 +41,21 @@ export const PROJECT_ITEMS: ProjectItem[] = [
     previewType: 'balaji',
   },
   {
+    id: 'balaji-granites',
+    number: '02 / 11',
+    name: 'Balaji Granites',
+    tagline: 'Stone That Defines Space',
+    subtitle: 'Natural Stone, Timeless Spaces',
+    description:
+      'A website for a granite showroom in Jaipur, with a cinematic video opening, a collection of 48 granites and enquiries over WhatsApp.',
+    liveUrl: 'https://balajimarble.com',
+    techPills: ['JavaScript', 'Vite', 'Catalogue', 'Responsive'],
+    accent: '#93bfa5',
+    previewType: 'granites',
+  },
+  {
     id: 'majisa-cosmetics',
-    number: '02 / 10',
+    number: '03 / 11',
     name: 'Majisa Cosmetics',
     tagline: 'Restoring Radiance. Elevating Beauty.',
     subtitle: 'Botanical Beauty, Retail & Wholesale',
@@ -54,7 +68,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'pooja-clinic',
-    number: '03 / 10',
+    number: '04 / 11',
     name: 'Pooja Speech & Hearing Clinic',
     tagline: 'Better Hearing Brighter Futures',
     subtitle: 'Dedicated Audiology & Speech Therapy',
@@ -68,7 +82,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'jic-foundation',
-    number: '04 / 10',
+    number: '05 / 11',
     name: 'JIC Foundation',
     tagline: 'Ideas Create Change',
     subtitle: 'Empowering Grassroots Innovation',
@@ -82,7 +96,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'balaji-marbles',
-    number: '05 / 10',
+    number: '06 / 11',
     name: 'Balaji Marbles',
     tagline: 'Marble, Granite & Onyx',
     subtitle: 'Natural Stone Supplier',
@@ -95,7 +109,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'aryan-tech',
-    number: '06 / 10',
+    number: '07 / 11',
     name: 'Aryan Tech',
     tagline: 'Next-Gen IT & Digital Solutions',
     subtitle: 'Cloud Transformation & Engineering',
@@ -109,7 +123,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'rkk-constructions',
-    number: '07 / 10',
+    number: '08 / 11',
     name: 'RKK Constructions',
     tagline: 'Building Stronger Tomorrows',
     subtitle: 'Commercial & Residential Infrastructure',
@@ -123,7 +137,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'jecrc-challenge',
-    number: '08 / 10',
+    number: '09 / 11',
     name: 'JECRC Entrepreneur Challenge',
     tagline: 'Ideas Today, Impact Tomorrow.',
     subtitle: 'National Startup & Pitching Summit',
@@ -137,7 +151,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'prozify',
-    number: '09 / 10',
+    number: '10 / 11',
     name: 'Prozify',
     tagline: 'Build Your Productivity',
     subtitle: 'Streamlined Workflows for Modern Teams',
@@ -151,7 +165,7 @@ export const PROJECT_ITEMS: ProjectItem[] = [
   },
   {
     id: 'truetalk',
-    number: '10 / 10',
+    number: '11 / 11',
     name: 'Truetalk',
     tagline: 'Speak Freely Connect Deeply',
     subtitle: 'Real-time Audio & Social Platform',
